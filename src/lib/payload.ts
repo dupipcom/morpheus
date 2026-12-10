@@ -5,7 +5,17 @@ import React from "react";
 
 // Initialize Payload SDK with baseURL from environment variable
 const CMS_BASE_URL = process.env.PAYLOAD_API_URL || process.env.NEXT_PUBLIC_PAYLOAD_API_URL || ''
-const sdk = new PayloadSDK({ baseURL: CMS_BASE_URL })
+// Bound every CMS request: an unresponsive CMS otherwise hangs build-time
+// callers (sitemap, generateStaticParams) past Next's 60s static generation
+// limit and fails the whole build. Aborted requests reject like any other
+// CMS error, so callers' existing error handling applies.
+const CMS_REQUEST_TIMEOUT_MS = 8000
+const fetchWithTimeout: typeof fetch = (input, init) => {
+  const timeout = AbortSignal.timeout(CMS_REQUEST_TIMEOUT_MS)
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+  return fetch(input, { ...init, signal })
+}
+const sdk = new PayloadSDK({ baseURL: CMS_BASE_URL, fetch: fetchWithTimeout })
 
 // Without a CMS base URL (CI/e2e, or local without env) the SDK builds
 // relative request URLs that throw ERR_INVALID_URL — e.g. while Next collects

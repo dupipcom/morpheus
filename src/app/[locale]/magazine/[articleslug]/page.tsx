@@ -23,8 +23,15 @@ async function getProfile(userName: string): Promise<any | null> {
 
 export async function generateStaticParams() {
   // Fetch all articles once instead of per locale
-  const articlesResult = await fetchAllArticles();
-  const articles = articlesResult.docs || [];
+  // A CMS outage (e.g. Payload returning an HTML 500) must not fail the build:
+  // fall back to no prerendered params and render articles on demand.
+  let articles: unknown[] = [];
+  try {
+    const articlesResult = await fetchAllArticles();
+    articles = articlesResult.docs || [];
+  } catch (error) {
+    console.error('generateStaticParams: failed to fetch CMS articles, rendering on demand:', error instanceof Error ? error.message : error);
+  }
 
   const params = [];
   // Generate params for all locales from the single fetch

@@ -10,8 +10,15 @@ import { locales } from '@/app/constants'
 
 export async function generateStaticParams() {
   // Fetch all pages once instead of per locale
-  const pagesResult = await fetchAllPages()
-  const pages = pagesResult.docs || []
+  // A CMS outage (e.g. Payload returning an HTML 500) must not fail the build:
+  // fall back to no prerendered params and render CMS pages on demand.
+  let pages: unknown[] = []
+  try {
+    const pagesResult = await fetchAllPages()
+    pages = pagesResult.docs || []
+  } catch (error) {
+    console.error('generateStaticParams: failed to fetch CMS pages, rendering on demand:', error instanceof Error ? error.message : error)
+  }
 
   const params = []
   // Generate params for all locales from the single fetch
